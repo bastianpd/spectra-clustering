@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spectral Clustering — animated simulation</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🕸️</text></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,600&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a0f1e;--panel:#121a31;--cv:#0d1426;--ink:#e9eefc;--mute:#8d99b8;--line:#26325a;--c0:#4fd1c5;--c1:#ffb454;--c2:#b794f6;--c3:#ff6b8b;--c4:#7fb2ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "IBM Plex Sans",system-ui,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:0 20px 90px}
+h1,h2{font-family:Newsreader,Georgia,serif;font-weight:600;line-height:1.12}h1{font-size:clamp(2.3rem,5.5vw,3.8rem);margin:56px 0 14px}h2{font-size:1.9rem;margin:76px 0 6px}
+p{max-width:70ch}.lead{font-size:1.15rem;color:var(--mute)}.m{font-family:ui-monospace,Menlo,monospace;font-size:.9em;color:var(--c1)}
+.sim{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(250px,1fr);gap:16px;margin-top:16px;align-items:start}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:820px){.sim,.two{grid-template-columns:1fr}}
+canvas{width:100%;display:block;background:var(--cv);border-radius:12px;border:1px solid var(--line);touch-action:none}
+.ctl{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;font-size:.92rem}
+label{display:flex;justify-content:space-between;gap:8px;align-items:center;color:var(--mute)}label b{color:var(--ink)}
+input[type=range]{width:55%;accent-color:var(--c0)}select,button{background:var(--cv);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font:inherit;cursor:pointer}
+button:hover{border-color:var(--c0)}button.on{background:var(--c0);color:#06222a;border-color:var(--c0)}.btns{display:flex;gap:6px;flex-wrap:wrap}
+.st{background:var(--cv);border-left:3px solid var(--c1);padding:8px 12px;border-radius:6px;min-height:3.2em}.bad{border-color:var(--c3)}.good{border-color:var(--c0)}
+.try{color:var(--mute);font-size:.95rem;max-width:70ch}.try b{color:var(--c1)}
+details{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 16px;margin-top:10px}summary{cursor:pointer}
+a{color:var(--c0)}:focus-visible{outline:2px solid var(--c0)}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style></head><body><main>
+<h1>Spectral Clustering, watching it happen</h1>
+<p class="lead">First we watch K-means work, and fail. Then we build, piece by piece and hands-on, the graph, the matrices W, D and L, and the spectral embedding that fixes the problem.</p>
+
+<h2>1. K-means failing</h2>
+<p>K-means repeats two phases: <b>assign</b> every point to its nearest centroid and <b>move</b> every centroid to the mean of its group. The coloured zones show who a point would belong to anywhere in the plane: they are always regions cut by <i>straight lines</i> (Voronoi cells).</p>
+<div class="sim"><canvas id="k" style="aspect-ratio:1.2"></canvas>
+<div class="ctl">
+<label>Data <select id="k_ds"></select></label>
+<label>K <b id="k_Kv">2</b><input id="k_K" type="range" min="2" max="5" value="2"></label>
+<label>Initialisation <select id="k_in"><option value="rand">random</option><option value="pp">k-means++</option></select></label>
+<label>Speed <input id="k_sp" type="range" min="1" max="10" value="3"></label>
+<div class="btns"><button id="k_step">Step</button><button id="k_play">▶ Play</button><button id="k_rst">New draw</button></div>
+<label><span>Voronoi zones</span><input id="k_vor" type="checkbox" checked></label>
+<label><span>Point→centroid links</span><input id="k_lnk" type="checkbox"></label>
+<label><span>Show ground truth (ring)</span><input id="k_tr" type="checkbox"></label>
+<div class="st" id="k_st"></div></div></div>
+<p class="try"><b>Try this:</b> pick <i>Moons</i> and play: the centroids end up still, but the cut is a straight line and the moons stay mixed. Turn on the ground truth, then <b>drag a centroid</b> with the mouse: no position separates the moons. Change K or the initialisation: the result changes but it still fails. On <i>Spherical clusters</i> it works well, which is the case K-means was designed for.</p>
+
+<h2>2. From points to a graph, from the graph to matrices</h2>
+<p>If distance to a centre does not work, we change the question: <i>who is connected to whom?</i> Each point is a vertex and the edge <span class="m">i–j</span> has weight <span class="m">W<sub>ij</sub>=exp(−‖xᵢ−xⱼ‖²/2σ²)</span>. <b>Drag the vertices</b>: edges and matrices change in real time. Hover a vertex or a matrix cell to see the link. <b>Click a vertex</b> to switch its side and see the cut.</p>
+<div class="two"><canvas id="g" style="aspect-ratio:1.33"></canvas><canvas id="mx" style="aspect-ratio:1.33"></canvas></div>
+<div class="sim" style="margin-top:12px"><canvas id="eg" style="aspect-ratio:2.2"></canvas>
+<div class="ctl">
+<label>Matrix <span class="btns" id="g_st"><button data-s="W" class="on">W</button><button data-s="D">D</button><button data-s="L">L=D−W</button><button data-s="Ls">L_sym</button></span></label>
+<label>σ <b id="g_sv">0.6</b><input id="g_s" type="range" min="0.2" max="2" step="0.05" value="0.6"></label>
+<div class="btns"><button id="g_fi">Optimal cut (v₂)</button><button id="g_rd">Random</button><button id="g_rl">Reset layout</button></div>
+<label><span>Colour vertices by v₂</span><input id="g_v2" type="checkbox"></label>
+<div class="st" id="g_info"></div></div></div>
+<p class="try"><b>Try this:</b> (1) Move the two groups closer: <span class="m">λ₂</span> (amber bar) rises, the graph is no longer “almost disconnected”. (2) Pull them apart: <span class="m">λ₂→0</span>, the signature of two blocks. (3) Move a single vertex from one group to the other and see which rows and columns of W light up: only that vertex's. (4) Switch sides by hand: <span class="m">uᵀLu = 4·cut</span> is small only when you cut no strong edges. (5) With very large σ everything connects to everything and the cut loses meaning.</p>
+
+<h2>3. The spectral embedding: straightening what K-means could not see</h2>
+<p>The first K eigenvectors of L (or L_sym) give every point new coordinates, the rows of <span class="m">U∈ℝ^(N×K)</span>. Press <b>Transform</b> and watch the moons unfold until a straight line separates them; K-means now has a trivial job.</p>
+<div class="sim"><canvas id="e" style="aspect-ratio:1.2"></canvas>
+<div class="ctl">
+<label>Data <select id="e_ds"></select></label>
+<label>σ/σ₀ <b id="e_qv">1</b><input id="e_q" type="range" min="0" max="3" value="1"></label>
+<label>Laplacian <select id="e_k"><option value="sym">L_sym (row-normalised)</option><option value="unnorm">L</option></select></label>
+<label>Transformation <input id="e_t" type="range" min="0" max="1" step="0.01" value="0"></label>
+<div class="btns"><button id="e_go">▶ Transform</button></div>
+<canvas id="eb" style="aspect-ratio:2.4"></canvas>
+<div class="st" id="e_st"></div></div></div>
+<p class="try"><b>Try this:</b> with σ/σ₀=4 the moons no longer separate (graph too dense); with 0.5 and 1 they do. ARI is external evaluation only: without labels we use the eigengap (the jump after λ<sub>K</sub>, dashed line) and stability.</p>
+
+<h2>4. Bandwidth sensitivity and unlabeled diagnostics</h2>
+<p>σ sets how far a point “sees”. Too small and the graph breaks into isolated pieces; too large and everything connects to everything. Without labels we cannot use ARI to choose σ, so we read the <b>graph and the spectrum themselves</b>: the relative eigengap after λ<sub>K</sub>, graph connectivity (minimum degree, isolated nodes) and k-means stability across disjoint seed sets. The pink dashed curve is the external ARI, shown only to evaluate these diagnostics, never to select σ.</p>
+<div class="two" style="margin-bottom:12px"><div class="ctl"><label>Data <select id="d_ds"></select></label></div><div class="ctl"><label>Laplacian <select id="d_k"><option value="sym">L_sym</option><option value="unnorm">L</option></select></label></div></div>
+<div class="two"><canvas id="d1" style="aspect-ratio:1.6"></canvas><canvas id="d2" style="aspect-ratio:1.6"></canvas><canvas id="d3" style="aspect-ratio:1.6"></canvas><canvas id="d4" style="aspect-ratio:1.6"></canvas></div>
+<div class="st" id="d_st" style="margin-top:12px"></div>
+<p class="try"><b>Try this:</b> on <i>Moons</i> with L_sym, compare the diagnostics with the ARI curve: as σ grows the relative eigengap shrinks and the minimum degree explodes (a nearly complete graph) exactly where the ARI drops, <i>without ever using the labels</i>. Stability stays at 1 here, a reminder that k-means can be stable in a wrong embedding, so no single diagnostic is enough. On <i>Spherical clusters</i> with L, σ/σ₀=0.5 shows the failure mode of tiny σ: a node with degree ≈ 0 (min-degree chart) and an unusable embedding. The raw eigengap is not plotted because it grows with σ (eigenvalues scale with degree), so only the relative gap is comparable.</p>
+
+<h3 style="font-family:Newsreader,serif;font-size:1.45rem;margin:46px 0 4px">Dense-matrix time and memory costs</h3>
+<p>The affinity matrix is dense: N×N float64 numbers. The curves below are <b>measured</b> (NumPy, this implementation: build W, L, L_sym, then <span class="m">np.linalg.eigh</span>) and extrapolated with N² / N³ laws. Memory grows as N², the eigendecomposition as N³; drag N to extrapolate.</p>
+<div class="sim"><canvas id="cc" style="aspect-ratio:1.5"></canvas>
+<div class="ctl"><label>N <b id="c_nv">5000</b><input id="c_n" type="range" min="20" max="43" value="37" aria-label="N"></label><div class="st" id="c_st"></div>
+<p style="margin:0;color:var(--mute)">Beyond a few thousand points, use a sparse k-NN graph and Lanczos (<span class="m">scipy.sparse.linalg.eigsh</span>).</p></div></div>
+<p>Code, numerical verification (errors &lt;1e-14), the full derivation and tables: <code>notebooks/spectral_clustering.ipynb</code>. Reference: von Luxburg (2007), <a href="https://arxiv.org/abs/0711.0189">arXiv:0711.0189</a>.</p>
+</main>
+<script src="data.js"></script>
+<script>
+const $=s=>document.querySelector(s),COL=['#4fd1c5','#ffb454','#b794f6','#ff6b8b','#7fb2ff'],lerp=(a,b,t)=>a+(b-a)*t,f=(v,n=2)=>Number(v).toFixed(n);
+function cv(id){const c=$(id),r=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;if(c.width!=Math.round(w*r)||c.height!=Math.round(h*r)){c.width=Math.round(w*r);c.height=Math.round(h*r)}const g=c.getContext('2d');g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,w,h);return[g,w,h]}
+const pt=(e,c)=>{const r=c.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+function rng(s){return()=>(s=s*16807%2147483647)/2147483647}
+function ari(a,b){const n=a.length,m={},ra={},rb={};a.forEach((x,i)=>{const k=x+','+b[i];m[k]=(m[k]||0)+1;ra[x]=(ra[x]||0)+1;rb[b[i]]=(rb[b[i]]||0)+1});const c=x=>x*(x-1)/2,s=o=>Object.values(o).reduce((t,v)=>t+c(v),0),si=s(m),sa=s(ra),sb=s(rb),e=sa*sb/c(n);return(si-e)/((sa+sb)/2-e||1)}
+function bars(id,vals,K,hi){const[g,w,h]=cv(id),n=vals.length,mx=Math.max(...vals,1e-9),bw=(w-20)/n;
+ vals.forEach((v,i)=>{const bh=v/mx*(h-30);g.fillStyle=i==hi?COL[1]:COL[4]+'99';g.fillRect(10+i*bw+3,h-18-bh,bw-6,bh);g.fillStyle='#8d99b8';g.font='11px sans-serif';g.fillText('λ'+(i+1),10+i*bw+3,h-5)});
+ if(K){g.setLineDash([4,4]);g.strokeStyle=COL[3];g.beginPath();g.moveTo(10+K*bw,6);g.lineTo(10+K*bw,h-18);g.stroke();g.setLineDash([])}}
+function eig(A){const n=A.length,a=A.map(r=>[...r]),v=A.map((_,i)=>A.map((_,j)=>+(i==j)));
+ for(let sw=0;sw<50;sw++){let o=0;for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)o+=a[i][j]**2;if(o<1e-22)break;
+  for(let p=0;p<n;p++)for(let q=p+1;q<n;q++){if(Math.abs(a[p][q])<1e-15)continue;const th=(a[q][q]-a[p][p])/(2*a[p][q]),t=Math.sign(th||1)/(Math.abs(th)+Math.sqrt(th*th+1)),c=1/Math.sqrt(t*t+1),s=t*c;
+   for(let k=0;k<n;k++){const x=a[k][p],y=a[k][q];a[k][p]=c*x-s*y;a[k][q]=s*x+c*y}
+   for(let k=0;k<n;k++){const x=a[p][k],y=a[q][k];a[p][k]=c*x-s*y;a[q][k]=s*x+c*y}
+   for(let k=0;k<n;k++){const x=v[k][p],y=v[k][q];v[k][p]=c*x-s*y;v[k][q]=s*x+c*y}}}
+ const ix=a.map((_,i)=>i).sort((i,j)=>a[i][i]-a[j][j]);return{vals:ix.map(i=>a[i][i]),vecs:ix.map(i=>v.map(r=>r[i]))}}
+DATA.forEach((d,i)=>{$('#k_ds').add(new Option(d.name,i,0,i==1));$('#e_ds').add(new Option(d.name,i,0,i==1));$('#d_ds').add(new Option(d.name,i,0,i==1))});
+
+/* ---------- 1. K-means ---------- */
+const S1={ds:1,cent:[],tgt:[],lab:[],phase:'assign',it:0,play:false,conv:false,seed:1,drag:-1,inertia:0};
+const v1=(w,h)=>{const s=Math.min(w,h)/6.2;return{X:x=>w/2+x*s,Y:y=>h/2-y*s,ix:p=>(p-w/2)/s,iy:p=>(h/2-p)/s,s}};
+const near=p=>{let b=0,bd=1e9;S1.tgt.forEach((c,k)=>{const d=(c[0]-p[0])**2+(c[1]-p[1])**2;if(d<bd){bd=d;b=k}});return b};
+function k1reset(newSeed){if(newSeed)S1.seed++;const X=DATA[S1.ds].X,K=+$('#k_K').value,r=rng(S1.seed*977+13);let C=[X[Math.floor(r()*X.length)]];
+ while(C.length<K){if($('#k_in').value=='rand'){C.push(X[Math.floor(r()*X.length)]);continue}
+  const d2=X.map(p=>Math.min(...C.map(c=>(p[0]-c[0])**2+(p[1]-c[1])**2))),tot=d2.reduce((a,b)=>a+b);let u=r()*tot,i=0;while(i<X.length-1&&(u-=d2[i])>0)i++;C.push(X[i])}
+ S1.cent=C.map(c=>[...c]);S1.tgt=C.map(c=>[...c]);S1.lab=X.map(()=>-1);S1.phase='assign';S1.it=0;S1.conv=false;S1.play=false;$('#k_play').textContent='▶ Play';st1()}
+function k1step(){const X=DATA[S1.ds].X;
+ if(S1.phase=='assign'){S1.lab=X.map(near);S1.phase='update'}
+ else{let mv=0;const T=S1.tgt.map((c,k)=>{const m=X.filter((_,i)=>S1.lab[i]==k);return m.length?[m.reduce((s,p)=>s+p[0],0)/m.length,m.reduce((s,p)=>s+p[1],0)/m.length]:c});
+  T.forEach((q,k)=>mv=Math.max(mv,Math.hypot(q[0]-S1.tgt[k][0],q[1]-S1.tgt[k][1])));S1.tgt=T;S1.phase='assign';S1.it++;if(mv<1e-4){S1.conv=true;S1.play=false;$('#k_play').textContent='▶ Play'}}
+ st1()}
+function st1(){const d=DATA[S1.ds],X=d.X,ok=S1.lab[0]>=0;let t='Iteration '+S1.it+' · next phase: <b>'+(S1.phase=='assign'?'assign points':'move centroids')+'</b>';
+ if(ok){S1.inertia=X.reduce((s,p,i)=>{const c=S1.tgt[S1.lab[i]];return s+(p[0]-c[0])**2+(p[1]-c[1])**2},0);const a=ari(d.y,S1.lab);t+='<br>Inertia '+f(S1.inertia,1)+' · ARI '+f(a)+(S1.conv?(a<.8?'<br><b style="color:var(--c3)">Converged and failed:</b> straight boundaries cannot separate these groups.':'<br><b style="color:var(--c0)">Converged: good fit.</b>'):'');$('#k_st').className='st '+(S1.conv?(a<.8?'bad':'good'):'')}else $('#k_st').className='st';
+ $('#k_st').innerHTML=t}
+function draw1(){const[g,w,h]=cv('#k'),d=DATA[S1.ds],t=v1(w,h);
+ if($('#k_vor').checked){const cs=9;for(let x=0;x<w;x+=cs)for(let y=0;y<h;y+=cs){const p=[t.ix(x+cs/2),t.iy(y+cs/2)];let b=0,bd=1e9;S1.cent.forEach((c,k)=>{const q=(c[0]-p[0])**2+(c[1]-p[1])**2;if(q<bd){bd=q;b=k}});g.fillStyle=COL[b]+'26';g.fillRect(x,y,cs,cs)}}
+ if($('#k_lnk').checked&&S1.lab[0]>=0){g.lineWidth=.6;d.X.forEach((p,i)=>{const c=S1.cent[S1.lab[i]];g.strokeStyle=COL[S1.lab[i]]+'55';g.beginPath();g.moveTo(t.X(p[0]),t.Y(p[1]));g.lineTo(t.X(c[0]),t.Y(c[1]));g.stroke()})}
+ d.X.forEach((p,i)=>{g.fillStyle=S1.lab[i]<0?'#9aa6c4':COL[S1.lab[i]];g.beginPath();g.arc(t.X(p[0]),t.Y(p[1]),3.4,0,7);g.fill();if($('#k_tr').checked){g.strokeStyle=d.y[i]?'#fff':'#ffffff66';g.lineWidth=d.y[i]?1.6:1;g.setLineDash(d.y[i]?[2,2]:[]);g.beginPath();g.arc(t.X(p[0]),t.Y(p[1]),6,0,7);g.stroke();g.setLineDash([])}});
+ S1.cent.forEach((c,k)=>{const q=S1.tgt[k];g.strokeStyle='#fff8';g.setLineDash([3,3]);g.beginPath();g.moveTo(t.X(c[0]),t.Y(c[1]));g.lineTo(t.X(q[0]),t.Y(q[1]));g.stroke();g.setLineDash([]);
+  g.fillStyle=COL[k];g.strokeStyle='#fff';g.lineWidth=2.5;g.beginPath();g.arc(t.X(c[0]),t.Y(c[1]),11,0,7);g.fill();g.stroke()});
+ g.fillStyle='#8d99b8';g.font='12px sans-serif';g.fillText($('#k_tr').checked?'dashed ring = true group 1; thin ring = true group 0':'',10,h-10)}
+$('#k_ds').onchange=e=>{S1.ds=+e.target.value;$('#k_K').value=DATA[S1.ds].K;$('#k_Kv').textContent=DATA[S1.ds].K;k1reset()};
+$('#k_K').oninput=e=>{$('#k_Kv').textContent=e.target.value;k1reset()};$('#k_in').onchange=()=>k1reset();$('#k_rst').onclick=()=>k1reset(1);
+$('#k_step').onclick=()=>{S1.play=false;$('#k_play').textContent='▶ Play';if(!S1.conv)k1step()};
+$('#k_play').onclick=()=>{if(S1.conv)k1reset();S1.play=!S1.play;$('#k_play').textContent=S1.play?'❚❚ Pause':'▶ Play'};
+{const c=$('#k');c.onpointerdown=e=>{const[w,h]=[c.clientWidth,c.clientHeight],t=v1(w,h),[x,y]=pt(e,c);S1.drag=S1.cent.findIndex(q=>Math.hypot(t.X(q[0])-x,t.Y(q[1])-y)<16);if(S1.drag>=0)c.setPointerCapture(e.pointerId)};
+ c.onpointermove=e=>{if(S1.drag<0)return;const t=v1(c.clientWidth,c.clientHeight),[x,y]=pt(e,c),q=[t.ix(x),t.iy(y)];S1.cent[S1.drag]=[...q];S1.tgt[S1.drag]=[...q];S1.lab=DATA[S1.ds].X.map(near);S1.phase='update';S1.conv=false;st1()};c.onpointerup=()=>S1.drag=-1}
+
+/* ---------- 2. grafo + matrizes ---------- */
+const N=10,S2={P:[],side:[],stage:'W',cur:null,hover:-1,cell:null,drag:-1,moved:0,lam0:0,dirty:true,M:null,E:null};
+function init2(){S2.P=[];for(let i=0;i<N;i++){const a=i<5?0:1,ang=(i%5)*1.2566+a*.5,r=.4+.12*((i*7)%3);S2.P.push([a?3:1,1.5].map((c,k)=>c+r*(k?Math.sin(ang):Math.cos(ang))))}S2.side=S2.P.map(()=>0);S2.dirty=true}
+init2();$('#g_st').onclick=e=>{if(!e.target.dataset.s)return;S2.stage=e.target.dataset.s;[...$('#g_st').children].forEach(b=>b.classList.toggle('on',b==e.target));S2.dirty=true};
+$('#g_s').oninput=e=>{$('#g_sv').textContent=e.target.value;S2.dirty=true};$('#g_rl').onclick=init2;
+$('#g_rd').onclick=()=>{S2.side=S2.P.map(()=>Math.random()<.5?1:0)};$('#g_fi').onclick=()=>{const v=S2.E.vecs[1];S2.side=v.map(x=>x>0?1:0)};
+function mats(){const s=+$('#g_s').value,W=S2.P.map((p,i)=>S2.P.map((q,j)=>i==j?0:Math.exp(-((p[0]-q[0])**2+(p[1]-q[1])**2)/(2*s*s)))),d=W.map(r=>r.reduce((a,b)=>a+b));
+ const D=d.map((x,i)=>d.map((_,j)=>i==j?x:0)),L=W.map((r,i)=>r.map((x,j)=>D[i][j]-x)),Ls=W.map((r,i)=>r.map((x,j)=>(i==j?1:0)-x/Math.sqrt(d[i]*d[j])));return{W,D,L,Ls}}
+const rect=(w,h)=>{const sc=w/4;return{X:x=>x*sc,Y:y=>y*sc,sc}};
+function tick2(){if(S2.dirty){S2.M=mats();S2.E=eig(S2.stage=='Ls'?S2.M.Ls:S2.M.L);S2.dirty=false}
+ const T=S2.M[S2.stage];if(!S2.cur)S2.cur=T.map(r=>[...r]);let mx=1e-9;T.forEach(r=>r.forEach(v=>mx=Math.max(mx,Math.abs(v))));
+ S2.cur.forEach((r,i)=>r.forEach((v,j)=>r[j]=v+(T[i][j]-v)*.2));
+ /* grafo */
+ {const[g,w,h]=cv('#g'),t=rect(w,h),W=S2.M.W,hv=S2.hover,hc=S2.cell;let cut=0;
+  for(let i=0;i<N;i++)for(let j=i+1;j<N;j++){const x=W[i][j];if(x<.02)continue;const cu=S2.side[i]!=S2.side[j];if(cu)cut+=x;const hi=hv==i||hv==j||(hc&&((hc[0]==i&&hc[1]==j)||(hc[0]==j&&hc[1]==i)));
+   g.strokeStyle=cu?`rgba(255,107,139,${.25+.75*x})`:hi?`rgba(255,180,84,${.4+.6*x})`:`rgba(127,178,255,${.12+.88*x})`;g.lineWidth=(hi?2:1)+x*5;g.setLineDash(cu?[6,5]:[]);g.beginPath();g.moveTo(t.X(S2.P[i][0]),t.Y(S2.P[i][1]));g.lineTo(t.X(S2.P[j][0]),t.Y(S2.P[j][1]));g.stroke()}
+  g.setLineDash([]);const v=S2.E.vecs[1],vm=Math.max(...v.map(Math.abs));
+  S2.P.forEach((p,i)=>{let col=COL[S2.side[i]];if($('#g_v2').checked){const u=v[i]/vm,a=Math.abs(u);col=u>0?`rgba(255,180,84,${.25+.75*a})`:`rgba(79,209,197,${.25+.75*a})`}
+   g.fillStyle=col;g.strokeStyle=(hv==i||(hc&&(hc[0]==i||hc[1]==i)))?'#fff':'#0a0f1e';g.lineWidth=3;g.beginPath();g.arc(t.X(p[0]),t.Y(p[1]),15,0,7);g.fill();g.stroke();g.fillStyle='#06222a';g.font='bold 12px sans-serif';g.textAlign='center';g.fillText(i+1,t.X(p[0]),t.Y(p[1])+4)});g.textAlign='left';
+  g.fillStyle='#8d99b8';g.font='12px sans-serif';g.fillText('drag · click to switch side · dashed red = cut edge',10,h-10);
+  const u=S2.side.map(s=>s?1:-1),Lm=S2.M.L;let q=0;for(let i=0;i<N;i++)for(let j=0;j<N;j++)q+=u[i]*Lm[i][j]*u[j];const a=S2.side.filter(Boolean).length,rc=a&&a<N?cut/a+cut/(N-a):NaN,lam=S2.E.vals;
+  $('#g_info').innerHTML='Cut = <b>'+f(cut,3)+'</b> → uᵀLu = 4·cut = <b>'+f(q,3)+'</b><br>RatioCut = '+(isNaN(rc)?'—':f(rc,3))+'<br>λ₂ = <b>'+f(lam[1],4)+'</b>'+(S2.drag>=0?' (before moving: '+f(S2.lam0,4)+')':'')+'<br>'+(lam[1]<.05?'λ₂≈0: the graph is almost split in two.':'larger λ₂: the groups are more connected.')}
+ bars('#eg',S2.E.vals,0,1);
+ /* matriz */
+ {const[g,w,h]=cv('#mx'),m=22,cs=Math.min(w-m,h-m)/N,ox=m+(w-m-cs*N)/2,oy=m;S2.geo={ox,oy,cs};
+  for(let i=0;i<N;i++)for(let j=0;j<N;j++){const v=S2.cur[i][j],a=Math.min(1,Math.abs(v)/mx);g.fillStyle=v>=0?`rgba(${S2.stage=='W'||S2.stage=='D'?'79,209,197':'255,180,84'},${a})`:`rgba(127,178,255,${a})`;
+   g.fillRect(ox+j*cs,oy+i*cs,cs-1,cs-1);if(Math.abs(v-T[i][j])>.03*mx){g.strokeStyle='#fff';g.lineWidth=1.5;g.strokeRect(ox+j*cs,oy+i*cs,cs-1,cs-1)}
+   if(cs>=30&&Math.abs(v)>.005){g.fillStyle=a>.55?'#06222a':'#c9d3ee';g.font='10px sans-serif';g.textAlign='center';g.fillText(f(v),ox+(j+.5)*cs,oy+(i+.5)*cs+3)}}
+  g.textAlign='center';g.fillStyle='#8d99b8';g.font='11px sans-serif';for(let i=0;i<N;i++){g.fillText(i+1,ox+(i+.5)*cs,14);g.fillText(i+1,12,oy+(i+.5)*cs+4)}g.textAlign='left';
+  const hl=S2.hover>=0?S2.hover:-1;if(hl>=0){g.fillStyle='#ffffff22';g.fillRect(ox,oy+hl*cs,cs*N,cs);g.fillRect(ox+hl*cs,oy,cs,cs*N)}
+  if(S2.cell){g.strokeStyle='#fff';g.lineWidth=2;g.strokeRect(ox+S2.cell[1]*cs,oy+S2.cell[0]*cs,cs-1,cs-1)}}}
+{const c=$('#g');const hit=e=>{const t=rect(c.clientWidth,c.clientHeight),[x,y]=pt(e,c);return S2.P.findIndex(p=>Math.hypot(t.X(p[0])-x,t.Y(p[1])-y)<18)};
+ c.onpointerdown=e=>{S2.drag=hit(e);S2.moved=0;if(S2.drag>=0){c.setPointerCapture(e.pointerId);S2.lam0=S2.E.vals[1]}};
+ c.onpointermove=e=>{if(S2.drag<0){S2.hover=hit(e);return}S2.moved++;const t=rect(c.clientWidth,c.clientHeight),[x,y]=pt(e,c);S2.hover=S2.drag;S2.P[S2.drag]=[Math.min(3.95,Math.max(.05,x/t.sc)),Math.min(2.95,Math.max(.05,y/t.sc))];S2.dirty=true};
+ c.onpointerup=()=>{if(S2.drag>=0&&S2.moved<3)S2.side[S2.drag]^=1;S2.drag=-1};c.onpointerleave=()=>{if(S2.drag<0)S2.hover=-1}}
+{const c=$('#mx');c.onpointermove=e=>{const[x,y]=pt(e,c),G=S2.geo,j=Math.floor((x-G.ox)/G.cs),i=Math.floor((y-G.oy)/G.cs);S2.cell=i>=0&&j>=0&&i<N&&j<N?[i,j]:null};c.onpointerleave=()=>S2.cell=null}
+
+/* ---------- 3. morph espectral ---------- */
+const S3={ds:1,q:1,t:0,play:false,A:null,B:null};
+const unit=P=>{const mnx=Math.min(...P.map(p=>p[0])),mxx=Math.max(...P.map(p=>p[0])),mny=Math.min(...P.map(p=>p[1])),mxy=Math.max(...P.map(p=>p[1])),s=Math.max(mxx-mnx,mxy-mny)/2||1;return P.map(p=>[(p[0]-(mnx+mxx)/2)/s,(p[1]-(mny+mxy)/2)/s])};
+function prep3(){const d=DATA[S3.ds],e=d.sweep[S3.q],r=e[$('#e_k').value];S3.A=unit(d.X);S3.B=unit(r.emb);$('#e_qv').textContent=e.ratio;
+ bars('#eb',r.eig,d.K,d.K-1);$('#e_st').innerHTML='ARI '+f(r.ari)+' · AMI '+f(r.ami)+'<br>eigengap λ<sub>'+(d.K+1)+'</sub>−λ<sub>'+d.K+'</sub> = '+f(r.gap,4)+'<br>Degrees: min '+f(r.dmin,3)+(r.zero?' · <b>'+r.zero+' isolated node(s)</b>':'')+' · stability '+f(r.stab,2)}
+function draw3(){const[g,w,h]=cv('#e'),d=DATA[S3.ds],s=Math.min(w,h)/2.3,e=S3.t*S3.t*(3-2*S3.t);
+ g.fillStyle='#8d99b8';g.font='13px sans-serif';g.fillText(e<.5?'original space (standardised)':'spectral space: rows of U',12,22);
+ d.X.forEach((_,i)=>{const x=lerp(S3.A[i][0],S3.B[i][0],e),y=lerp(S3.A[i][1],S3.B[i][1],e);g.fillStyle=COL[d.y[i]%5];g.globalAlpha=.9;g.beginPath();g.arc(w/2+x*s,h/2-y*s,3.6,0,7);g.fill()});g.globalAlpha=1;if(e>.95&&DATA[S3.ds].sweep[S3.q][$('#e_k').value].ari>.95){g.fillStyle='#e9eefc';g.fillText('Each group collapsed to almost a single point: K-means is now trivial.',12,h-12)}}
+$('#e_ds').onchange=e=>{S3.ds=+e.target.value;prep3()};$('#e_q').oninput=e=>{S3.q=+e.target.value;prep3()};$('#e_k').onchange=prep3;
+$('#e_t').oninput=e=>{S3.t=+e.target.value;S3.play=false};$('#e_go').onclick=()=>{if(S3.t>=1)S3.t=0;S3.play=true};
+/* ---------- 4. diagnostics + cost ---------- */
+function plot(id,title,X,series,o={}){const[g,w,h]=cv(id),m={l:46,r:14,t:30,b:28},px=x=>m.l+(Math.log2(x)-Math.log2(X[0]))/((Math.log2(X[X.length-1])-Math.log2(X[0]))||1)*(w-m.l-m.r);
+ const all=series.flatMap(s=>s.y),T=v=>o.log?Math.log10(Math.max(v,1e-12)):v,lo=o.log?Math.min(...all.filter(v=>v>0)):Math.min(0,...all),hi=Math.max(...all),py=v=>h-m.b-(T(v)-T(lo))/((T(hi)-T(lo))||1)*(h-m.t-m.b);
+ g.fillStyle='#e9eefc';g.font='13px sans-serif';g.fillText(title,m.l,18);g.fillStyle='#8d99b8';g.font='11px sans-serif';g.fillText(hi>=100?f(hi,0):f(hi,2),4,m.t+4);g.fillText(lo>=100?f(lo,0):f(lo,lo<.01?4:2),4,h-m.b);
+ g.strokeStyle='#26325a';g.beginPath();g.moveTo(m.l,m.t);g.lineTo(m.l,h-m.b);g.lineTo(w-m.r,h-m.b);g.stroke();if(!o.noX)X.forEach(x=>g.fillText(x,px(x)-8,h-8));
+ if(o.mark!=null){g.strokeStyle='#ffffff55';g.beginPath();g.moveTo(px(o.mark),m.t);g.lineTo(px(o.mark),h-m.b);g.stroke()}
+ series.forEach((s,k)=>{g.strokeStyle=s.c;g.fillStyle=s.c;g.lineWidth=2;g.setLineDash(s.d?[6,4]:[]);g.beginPath();s.y.forEach((v,i)=>i?g.lineTo(px(X[i]),py(v)):g.moveTo(px(X[i]),py(v)));g.stroke();g.setLineDash([]);s.y.forEach((v,i)=>{g.beginPath();g.arc(px(X[i]),py(v),3,0,7);g.fill()});if(s.n)g.fillText(s.n,w-m.r-120,m.t+12+k*13)})}
+function draw4(){const d=DATA[$('#d_ds').value||1],k=$('#d_k').value,X=d.sweep.map(e=>e.ratio),R=d.sweep.map(e=>e[k]),K=d.K,rg=r=>(r.eig[K]-Math.max(r.eig[K-1],0))/r.eig[K];
+ plot('#d1','Relative eigengap (λK+1 − λK) / λK+1',X,[{y:R.map(rg),c:COL[0]}]);
+ plot('#d2','Minimum degree (log scale)',X,[{y:R.map(r=>r.dmin),c:COL[4]}],{log:1});
+ plot('#d3','k-means stability (ARI across seed sets)',X,[{y:R.map(r=>r.stab),c:COL[2]}]);
+ plot('#d4','External ARI (evaluation only)',X,[{y:R.map(r=>r.ari),c:COL[3],d:1}]);
+ $('#d_st').innerHTML=X.map((q,i)=>'σ/σ₀='+q+': relative gap '+f(rg(R[i]),3)+' · min degree '+f(R[i].dmin,4)+' · isolated nodes '+R[i].zero+' · stability '+f(R[i].stab,2)+' · <i style="color:var(--c3)">ARI '+f(R[i].ari)+' (ext.)</i>').join('<br>')}
+function drawC(){const N=Math.round(Math.pow(10,+$('#c_n').value/10)/10)*10,C=COST,L=C[C.length-1],c3=L.eigh/L.N**3,c2=L.peak/L.N**2,c1=L.build/L.N**2;
+ $('#c_nv').textContent=N.toLocaleString('en');const u=v=>v>=1000?f(v/1000,1)+' GB':f(v,0)+' MB',t=v=>v>=3600?f(v/3600,1)+' h':v>=60?f(v/60,1)+' min':f(v,1)+' s';
+ $('#c_st').innerHTML='N = '+N.toLocaleString('en')+'<br>One N×N matrix: <b>'+u(N*N*8/1e6)+'</b><br>Peak (W, D, L, L_sym + temporaries): <b>'+u(c2*N*N)+'</b><br>eigh time ≈ <b>'+t(c3*N**3)+'</b> (×8 per doubling of N)';
+ const xs=[...new Set([...C.map(c=>c.N),N])].sort((a,b)=>a-b),at=(v,key,fit)=>{const c=C.find(c=>c.N==v);return c?c[key]:fit(v)};
+ plot('#cc','Measured (and extrapolated at N) · log–log',xs,[{n:'eigh time (s)',c:COL[1],y:xs.map(v=>at(v,'eigh',x=>c3*x**3))},{n:'build time (s)',c:COL[0],y:xs.map(v=>at(v,'build',x=>c1*x*x))},{n:'peak memory (MB)',c:COL[3],d:1,y:xs.map(v=>at(v,'peak',x=>c2*x*x))}],{log:1,mark:N})}
+$('#d_ds').onchange=draw4;$('#d_k').onchange=draw4;$('#c_n').oninput=drawC;
+/* ---------- loop ---------- */
+let last=performance.now(),acc=0;
+function frame(now){const dt=now-last;last=now;
+ S1.cent.forEach((c,k)=>{const q=S1.tgt[k];if(S1.drag!=k){c[0]+=(q[0]-c[0])*.16;c[1]+=(q[1]-c[1])*.16}});
+ if(S1.play&&!S1.conv){acc+=dt;if(acc>1000/$('#k_sp').value){acc=0;k1step()}}
+ if(S3.play){S3.t=Math.min(1,S3.t+dt/2800);$('#e_t').value=S3.t;if(S3.t>=1)S3.play=false}
+ draw1();tick2();draw3();draw4();drawC();requestAnimationFrame(frame)}
+k1reset();prep3();requestAnimationFrame(frame);
+</script></body></html>
