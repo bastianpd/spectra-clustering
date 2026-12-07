@@ -30,7 +30,7 @@ git branch -M main
 git remote add origin https://github.com/<user>/<repo>.git
 git push -u origin main
 ```
-Then: **Settings → Pages → Source: Deploy from a branch → Branch `main`, folder `/docs` → Save**.
+**Settings → Pages → Source: Deploy from a branch → Branch `main`, folder `/docs` → Save**.
 The page will be at `https://<user>.github.io/<repo>/`.
 
 ## Methodological notes
