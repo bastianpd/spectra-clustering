@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Spectral Clustering — animated simulation</title>
+<title>Spectral Clustering - animated simulation</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🕸️</text></svg>">
 <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,600&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
 <style>
@@ -21,11 +21,12 @@ button:hover{border-color:var(--c0)}button.on{background:var(--c0);color:#06222a
 details{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 16px;margin-top:10px}summary{cursor:pointer}
 a{color:var(--c0)}:focus-visible{outline:2px solid var(--c0)}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
 </style></head><body><main>
-<h1>Spectral Clustering, watching it happen</h1>
-<p class="lead">First we watch K-means work, and fail. Then we build, piece by piece and hands-on, the graph, the matrices W, D and L, and the spectral embedding that fixes the problem.</p>
+<h1>Spectral Clustering </h1>
+<p class="lead">K-means work, and fail. Spectral embedding that fixes the problem.</p>
 
 <h2>1. K-means failing</h2>
-<p>K-means repeats two phases: <b>assign</b> every point to its nearest centroid and <b>move</b> every centroid to the mean of its group. The coloured zones show who a point would belong to anywhere in the plane: they are always regions cut by <i>straight lines</i> (Voronoi cells).</p>
+<p>K-means repeats two phases: <b>assign</b> every point to its nearest centroid and <b>move</b> every centroid to the mean of its group. 
+ The coloured zones show who a point would belong to anywhere in the plane: they are always regions cut by <i>straight lines</i> (Voronoi cells).</p>
 <div class="sim"><canvas id="k" style="aspect-ratio:1.2"></canvas>
 <div class="ctl">
 <label>Data <select id="k_ds"></select></label>
@@ -37,10 +38,14 @@ a{color:var(--c0)}:focus-visible{outline:2px solid var(--c0)}@media(prefers-redu
 <label><span>Point→centroid links</span><input id="k_lnk" type="checkbox"></label>
 <label><span>Show ground truth (ring)</span><input id="k_tr" type="checkbox"></label>
 <div class="st" id="k_st"></div></div></div>
-<p class="try"><b>Try this:</b> pick <i>Moons</i> and play: the centroids end up still, but the cut is a straight line and the moons stay mixed. Turn on the ground truth, then <b>drag a centroid</b> with the mouse: no position separates the moons. Change K or the initialisation: the result changes but it still fails. On <i>Spherical clusters</i> it works well, which is the case K-means was designed for.</p>
+<p class="try"><b>Try this:</b> pick <i>Moons</i> and play: the centroids end up still, but the cut is a straight line and the moons stay mixed. 
+ Turn on the ground truth, then <b>drag a centroid</b> with the mouse: no position separates the moons. Change K or the initialisation: 
+ the result changes but it still fails. On <i>Spherical clusters</i> it works well, which is the case K-means was designed for.</p>
 
 <h2>2. From points to a graph, from the graph to matrices</h2>
-<p>If distance to a centre does not work, we change the question: <i>who is connected to whom?</i> Each point is a vertex and the edge <span class="m">i–j</span> has weight <span class="m">W<sub>ij</sub>=exp(−‖xᵢ−xⱼ‖²/2σ²)</span>. <b>Drag the vertices</b>: edges and matrices change in real time. Hover a vertex or a matrix cell to see the link. <b>Click a vertex</b> to switch its side and see the cut.</p>
+<p>If distance to a centre does not work, we change the question: <i>who is connected to whom?</i> Each point is a vertex and the 
+ edge <span class="m">i–j</span> has weight <span class="m">W<sub>ij</sub>=exp(−‖xᵢ−xⱼ‖²/2σ²)</span>. <b>Drag the vertices</b>: edges and matrices change in real time. 
+ Hover a vertex or a matrix cell to see the link. <b>Click a vertex</b> to switch its side and see the cut.</p>
 <div class="two"><canvas id="g" style="aspect-ratio:1.33"></canvas><canvas id="mx" style="aspect-ratio:1.33"></canvas></div>
 <div class="sim" style="margin-top:12px"><canvas id="eg" style="aspect-ratio:2.2"></canvas>
 <div class="ctl">
@@ -49,10 +54,13 @@ a{color:var(--c0)}:focus-visible{outline:2px solid var(--c0)}@media(prefers-redu
 <div class="btns"><button id="g_fi">Optimal cut (v₂)</button><button id="g_rd">Random</button><button id="g_rl">Reset layout</button></div>
 <label><span>Colour vertices by v₂</span><input id="g_v2" type="checkbox"></label>
 <div class="st" id="g_info"></div></div></div>
-<p class="try"><b>Try this:</b> (1) Move the two groups closer: <span class="m">λ₂</span> (amber bar) rises, the graph is no longer “almost disconnected”. (2) Pull them apart: <span class="m">λ₂→0</span>, the signature of two blocks. (3) Move a single vertex from one group to the other and see which rows and columns of W light up: only that vertex's. (4) Switch sides by hand: <span class="m">uᵀLu = 4·cut</span> is small only when you cut no strong edges. (5) With very large σ everything connects to everything and the cut loses meaning.</p>
+<p class="try"><b>Try this:</b> (1) Move the two groups closer: <span class="m">λ₂</span> (amber bar) rises, the graph is no longer “almost disconnected”. 
+ (2) Pull them apart: <span class="m">λ₂→0</span>, the signature of two blocks. (3) Move a single vertex from one group to the other and see which rows and columns of W light up: only that vertex's. 
+ (4) Switch sides by hand: <span class="m">uᵀLu = 4·cut</span> is small only when you cut no strong edges. (5) With very large σ everything connects to everything and the cut loses meaning.</p>
 
 <h2>3. The spectral embedding: straightening what K-means could not see</h2>
-<p>The first K eigenvectors of L (or L_sym) give every point new coordinates, the rows of <span class="m">U∈ℝ^(N×K)</span>. Press <b>Transform</b> and watch the moons unfold until a straight line separates them; K-means now has a trivial job.</p>
+<p>The first K eigenvectors of L (or L_sym) give every point new coordinates, the rows of <span class="m">U∈ℝ^(N×K)</span>. 
+ Press <b>Transform</b> and watch the moons unfold until a straight line separates them; K-means now has a trivial job.</p>
 <div class="sim"><canvas id="e" style="aspect-ratio:1.2"></canvas>
 <div class="ctl">
 <label>Data <select id="e_ds"></select></label>
@@ -62,10 +70,13 @@ a{color:var(--c0)}:focus-visible{outline:2px solid var(--c0)}@media(prefers-redu
 <div class="btns"><button id="e_go">▶ Transform</button></div>
 <canvas id="eb" style="aspect-ratio:2.4"></canvas>
 <div class="st" id="e_st"></div></div></div>
-<p class="try"><b>Try this:</b> with σ/σ₀=4 the moons no longer separate (graph too dense); with 0.5 and 1 they do. ARI is external evaluation only: without labels we use the eigengap (the jump after λ<sub>K</sub>, dashed line) and stability.</p>
+<p class="try"><b>Try this:</b> with σ/σ₀=4 the moons no longer separate (graph too dense); with 0.5 and 1 they do. ARI is external evaluation only: without labels we use the eigengap
+ (the jump after λ<sub>K</sub>, dashed line) and stability.</p>
 
 <h2>4. Bandwidth sensitivity and unlabeled diagnostics</h2>
-<p>σ sets how far a point “sees”. Too small and the graph breaks into isolated pieces; too large and everything connects to everything. Without labels we cannot use ARI to choose σ, so we read the <b>graph and the spectrum themselves</b>: the relative eigengap after λ<sub>K</sub>, graph connectivity (minimum degree, isolated nodes) and k-means stability across disjoint seed sets. The pink dashed curve is the external ARI, shown only to evaluate these diagnostics, never to select σ.</p>
+<p>σ sets how far a point “sees”. Too small and the graph breaks into isolated pieces; too large and everything connects to everything. 
+ Without labels we cannot use ARI to choose σ, so we read the <b>graph and the spectrum themselves</b>: the relative eigengap after λ<sub>K</sub>, 
+ graph connectivity (minimum degree, isolated nodes) and k-means stability across disjoint seed sets. The pink dashed curve is the external ARI, shown only to evaluate these diagnostics, never to select σ.</p>
 <div class="two" style="margin-bottom:12px"><div class="ctl"><label>Data <select id="d_ds"></select></label></div><div class="ctl"><label>Laplacian <select id="d_k"><option value="sym">L_sym</option><option value="unnorm">L</option></select></label></div></div>
 <div class="two"><canvas id="d1" style="aspect-ratio:1.6"></canvas><canvas id="d2" style="aspect-ratio:1.6"></canvas><canvas id="d3" style="aspect-ratio:1.6"></canvas><canvas id="d4" style="aspect-ratio:1.6"></canvas></div>
 <div class="st" id="d_st" style="margin-top:12px"></div>
@@ -202,3 +213,8 @@ function frame(now){const dt=now-last;last=now;
  draw1();tick2();draw3();draw4();drawC();requestAnimationFrame(frame)}
 k1reset();prep3();requestAnimationFrame(frame);
 </script></body></html>
+
+<footer style="font-size: 0.8em; text-align: center; opacity: 0.75; line-height: 1.5; margin-top: 2rem;">
+  Pedro de Sousa Sebastião · CPGEI · UTFPR<br>
+  © 2026 · Licensed under <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/" target="_blank" rel="noopener noreferrer">MIT</a> · view and simulate freely; no modifications
+</footer>
