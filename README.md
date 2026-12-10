@@ -6,7 +6,7 @@ Reference: U. von Luxburg, *A tutorial on spectral clustering*, 2007 — https:/
 
 <p align="center">
   <a href="https://bastianpd.github.io/spectra-clustering/">
-    <img src="https://img.shields.io/badge/Launch%20Simulator-Visit%20Spectral-Clustering-1769AA?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Launch Spectral-clustering">
+    <img src="https://img.shields.io/badge/Launch%21Simulator-Visit%21Spectral-Clustering-1769AA?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Launch Spectral-clustering">
   </a>
 </p>
 
