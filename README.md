@@ -1,7 +1,6 @@
 # Spectral Clustering with Graph Laplacians
 
-From-scratch NumPy implementation of spectral clustering (L and L_sym), a notebook with the derivation, numerical checks and experiments, and an **interactive animated page** (GitHub Pages) that explains the method.
-Reference: U. von Luxburg, *A tutorial on spectral clustering*, 2007 — https://arxiv.org/abs/0711.0189
+## What is clustering data are non-convex?
 
 
 <p align="center">
