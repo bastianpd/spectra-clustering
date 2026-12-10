@@ -2,7 +2,13 @@
 
 From-scratch NumPy implementation of spectral clustering (L and L_sym), a notebook with the derivation, numerical checks and experiments, and an **interactive animated page** (GitHub Pages) that explains the method.
 Reference: U. von Luxburg, *A tutorial on spectral clustering*, 2007 — https://arxiv.org/abs/0711.0189
-Link access: https://bastianpd.github.io/spectra-clustering/
+
+
+<p align="center">
+  <a href="https://bastianpd.github.io/spectra-clustering/">
+    <img src="https://img.shields.io/badge/Launch%20Simulator-Visit%20Spectral-Clustering-1769AA?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Launch Spectral-clustering">
+  </a>
+</p>
 
 ## Structure
 | File | Content |
