@@ -113,7 +113,12 @@ cost = pd.DataFrame(rows, columns=['N', 'one NxN matrix (MB)', 'peak build+eigh 
 M("""
 Memory is $O(N^2)$ (one float64 matrix = $8N^2$ bytes; the pipeline holds about six such matrices at peak: $W$, $D$, $L$, $L_{sym}$ and temporaries). Building $W$ is $O(N^2 d)$; the dense `eigh` is $O(N^3)$. Doubling N multiplies memory by ~4 and eigh time by ~8. Beyond a few thousand points use sparse kNN graphs and Lanczos (`scipy.sparse.linalg.eigsh`).
 """),
-
+M("""
+## 8. Oral-defence prompts
+- Swap the affinity for a symmetric kNN or ε-neighbourhood graph: only `affinity()` changes.
+- Swap $L_{sym}$ for $L_{rw}=I-D^{-1}W$: eigenvectors $v=D^{-1/2}u$ (no row normalisation).
+- Why the *smallest* eigenvalues? See 1.3. Why row normalisation? See 1.4.
+"""),
 ]
 nb = nbf.v4.new_notebook(); nb.cells = cells
 nbf.write(nb, 'spectral_clustering.ipynb')
